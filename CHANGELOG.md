@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 2026-12-07
+
+- Fixed silent 500s: routeError now logs the error before returning the generic 500, so unexpected route failures show up in the log drain.
+- Fixed late finishes leaving finished_at null: a finish after a timeout now stamps finished_at like a normal finish, so run history shows when the job actually ended.
+
 ## 0.1.0 — 2026-11-09
 
 First launch-ready release.

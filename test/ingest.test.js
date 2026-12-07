@@ -125,6 +125,7 @@ test("ingest: late finish after a timeout keeps timed_out and sends nothing", as
   const late = await finishRun(store, key, { run_uuid: u1, ok: true }, new Date("2026-11-06T10:05:00Z"));
   assert.equal(late.outcome, "late_finish");
   assert.equal(late.run.status, "timed_out");
+  assert.equal(late.run.finished_at, "2026-11-06T10:05:00.000Z");
   assert.deepEqual(late.resolved, []);
 });
 
