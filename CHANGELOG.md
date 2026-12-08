@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — 2026-12-08
+
+- Fixed the check tick skipping quiet jobs: listJobsForCheck and listJobsByProject fetched recent runs with one global .limit(1000), so a chatty job filled the window and quiet jobs lost their lastRun. The tick then treated them as New and never alerted on them. Both now fetch the latest run per job.
+- Fixed stuck runs never timing out: the running runs in the check query had no id, so finishRun got undefined. Running runs now ride a separate query that selects id.
+- Added a regression test for both (test/store.test.js): a stubbed PostgREST fetch with a chatty job holding 1005 runs proves the quiet job keeps its lastRun and the stuck run keeps its id. The test fails on the old code and passes on the new.
+
 ## 0.1.1 — 2026-12-07
 
 - Fixed silent 500s: routeError now logs the error before returning the generic 500, so unexpected route failures show up in the log drain.
