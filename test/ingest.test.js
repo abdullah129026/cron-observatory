@@ -75,6 +75,18 @@ test("ingest: finish for an unknown run_uuid is 404", async () => {
   );
 });
 
+test("ingest: start retry with another project's run_uuid is 404", async () => {
+  const { store, key } = await setup();
+  const other = await seedProjectKey(store, "owner-2");
+  const runUuid = crypto.randomUUID();
+  await startRun(store, other.key, { job: "backup", run_uuid: runUuid }, new Date("2026-11-06T09:00:00Z"));
+  await assert.rejects(
+    startRun(store, key, { job: "backup", run_uuid: runUuid }, new Date("2026-11-06T09:00:05Z")),
+    (e) => e.code === "not_found" && e.status === 404
+  );
+  assert.equal(store._runs.length, 1);
+});
+
 test("ingest: bad key is 401, missing schedule timezone is rejected", async () => {
   const { store, key, raw } = await setup();
   await assert.rejects(authenticateKey(store, "co_wrong"), (e) => e.code === "unauthorized" && e.status === 401);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-09
+
+- Fixed a cross-project run leak in ingest: a start ping retrying a `run_uuid` from another project got that run echoed back, while finish already 404s foreign runs. `startRun` now throws the same 404 when the existing run belongs to another project. A new test in test/ingest.test.js proves it: the retry 404s and no second run is created. The test fails on the old code.
+
 ## 0.1.2 — 2026-12-08
 
 - Fixed the check tick skipping quiet jobs: listJobsForCheck and listJobsByProject fetched recent runs with one global .limit(1000), so a chatty job filled the window and quiet jobs lost their lastRun. The tick then treated them as New and never alerted on them. Both now fetch the latest run per job.
