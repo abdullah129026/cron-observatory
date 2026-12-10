@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 — 2026-12-10
+
+- Fixed `job_first_green` firing more than once: the check listed only the 2 newest runs, so a success after a failure re-fired the event whenever the earlier success had fallen out of the window. The check now counts all successful runs for the job (new `countSuccessfulRuns` store method) and fires only when the count is 1. A new test in test/ingest.test.js proves it: success, success, failure, success fires the event exactly once. The test fails on the old code.
+
 ## 0.1.3 — 2026-12-09
 
 - Fixed a cross-project run leak in ingest: a start ping retrying a `run_uuid` from another project got that run echoed back, while finish already 404s foreign runs. `startRun` now throws the same 404 when the existing run belongs to another project. A new test in test/ingest.test.js proves it: the retry 404s and no second run is created. The test fails on the old code.

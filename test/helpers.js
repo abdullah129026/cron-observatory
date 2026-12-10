@@ -72,6 +72,9 @@ export function createMemoryStore() {
         .sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
       return { rows: rows.slice(offset, offset + limit), total: rows.length };
     },
+    async countSuccessfulRuns(jobId) {
+      return runs.filter((r) => r.job_id === jobId && r.status === "success").length;
+    },
     async listRunsInWindow(jobId, sinceIso) {
       return runs.filter((r) => r.job_id === jobId && r.started_at >= sinceIso)
         .sort((a, b) => new Date(b.started_at) - new Date(a.started_at));

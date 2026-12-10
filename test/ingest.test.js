@@ -141,6 +141,32 @@ test("ingest: late finish after a timeout keeps timed_out and sends nothing", as
   assert.deepEqual(late.resolved, []);
 });
 
+test("ingest: job_first_green fires once, not again after a later failure", async () => {
+  const { store, key } = await setup();
+  // Analytics events go to the log drain, so count them on console.log.
+  const seen = [];
+  const origLog = console.log;
+  console.log = (...a) => {
+    if (typeof a[0] === "string" && a[0].includes("job_first_green")) seen.push(a[0]);
+  };
+  try {
+    async function run(ok, minute) {
+      const u = crypto.randomUUID();
+      await startRun(store, key, { job: "backup", run_uuid: u }, new Date(`2026-11-06T09:${minute}:00Z`));
+      await finishRun(store, key, { run_uuid: u, ok }, new Date(`2026-11-06T09:${minute}:30Z`));
+    }
+    await run(true, "00");
+    await run(true, "05");
+    await run(false, "10");
+    await run(true, "15");
+  } finally {
+    console.log = origLog;
+  }
+  // The old check only listed the 2 newest runs, so the success at 09:15
+  // re-fired the event: its window held one success and one failure.
+  assert.equal(seen.length, 1);
+});
+
 test("rate limit: 60 per minute, then blocked", () => {
   resetRateLimits();
   const hash = "test-key-hash";
