@@ -93,7 +93,7 @@ export function createMemoryStore() {
     },
     async claimAlertSend(id) {
       const alert = byId(alerts, id);
-      if (!alert || alert.sent_at || alert.send_failed) return null;
+      if (!alert || alert.sent_at || alert.send_failed || alert.resolved_at) return null;
       if (alert.sending_started_at && Date.now() - new Date(alert.sending_started_at).getTime() < 5 * 60000) return null;
       alert.sending_started_at = new Date().toISOString();
       alert.send_attempts += 1;
@@ -120,7 +120,7 @@ export function createMemoryStore() {
       return resolved;
     },
     async listUnsentAlerts() {
-      return alerts.filter((a) => !a.sent_at && !a.send_failed)
+      return alerts.filter((a) => !a.sent_at && !a.send_failed && !a.resolved_at)
         .sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).slice(0, 100);
     },
     async listAlertsForJob(jobId, limit) {
@@ -128,7 +128,7 @@ export function createMemoryStore() {
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, limit);
     },
     async countUnsentAlerts(projectId) {
-      return alerts.filter((a) => a.project_id === projectId && !a.sent_at && !a.send_failed).length;
+      return alerts.filter((a) => a.project_id === projectId && !a.sent_at && !a.send_failed && !a.resolved_at).length;
     },
     async getProjectById(id) { return byId(projects, id); },
     async listProjectsByOwner(ownerId) {

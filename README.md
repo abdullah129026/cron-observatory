@@ -19,7 +19,8 @@ Free in v1, no card. MIT-licensed SDK.
    npm run dev
    ```
 2. Create a Supabase project, run `supabase/migrations/0001_schema.sql`,
-   `0002_rpc.sql`, and `0003_rpc_alerts.sql` in the SQL editor, in order.
+   `0002_rpc.sql`, `0003_rpc_alerts.sql`, and
+   `0004_claim_alert_send_unresolved.sql` in the SQL editor, in order.
    Create a Vault secret named `webhook_enc_key` (any long random
    string) for Slack webhook encryption.
 3. Sign in with a magic link, create a project, copy the API key.

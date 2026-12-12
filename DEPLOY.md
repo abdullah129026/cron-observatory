@@ -19,8 +19,8 @@ this file says `<APP_URL>`.
 1. Supabase dashboard → New project. Name it `cron-observatory`.
    Note the project ref (the subdomain in the URL).
 2. SQL Editor → New query. Paste `supabase/migrations/0001_schema.sql`,
-   run it. Repeat for `0002_rpc.sql`, then `0003_rpc_alerts.sql`, in
-   that order. Each should report success.
+   run it. Repeat for `0002_rpc.sql`, `0003_rpc_alerts.sql`, then
+   `0004_claim_alert_send_unresolved.sql`, in that order. Each should report success.
 3. Check Table Editor shows: `projects`, `api_keys`, `jobs`, `runs`,
    `alerts`, `meta`.
 

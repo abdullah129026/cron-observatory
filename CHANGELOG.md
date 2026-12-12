@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 — 2026-12-12
+
+- Fixed stale failure alerts sent after recovery: an alert queued while Slack was down and then resolved by a successful run was still picked up by the retry sweep once the webhook came back, sending the failure message after the recovery one, and it counted as queued forever. `listUnsentAlerts` and `countUnsentAlerts` now filter `resolved_at is null`, and migration `0004_claim_alert_send_unresolved.sql` adds the same check to the atomic claim so the list-then-claim race cannot send it either. A new test in test/alerts.test.js proves a resolved-but-unsent alert is never attempted, counted, or claimed. The test fails on the old code. Apply migration 0004 in the Supabase SQL editor; the store-side filter works without it, the claim race needs it.
+
 ## 0.1.4 — 2026-12-10
 
 - Fixed `job_first_green` firing more than once: the check listed only the 2 newest runs, so a success after a failure re-fired the event whenever the earlier success had fallen out of the window. The check now counts all successful runs for the job (new `countSuccessfulRuns` store method) and fires only when the count is 1. A new test in test/ingest.test.js proves it: success, success, failure, success fires the event exactly once. The test fails on the old code.
