@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 - 2026-12-13
+
+- Fix healthy scheduled jobs showing Late, then Down, all day: the display status never checked whether the last run covered the most recent expected time, and that expected time is always in the past, so any cron or interval job with an on-time success read Late inside grace and Down after it. `statusFor` now passes the same covered check the alert tick already used (`lastStart >= window.last`) into `deriveStatus`, which returns Up for a covered expected run. Open alerts still win, and a genuinely missed run still goes Late then Down. Three new tests in test/jobview.test.js cover the on-time, missed, and interval cases; the on-time and interval tests fail on the old code.
+
 ## 0.1.5 — 2026-12-12
 
 - Fixed stale failure alerts sent after recovery: an alert queued while Slack was down and then resolved by a successful run was still picked up by the retry sweep once the webhook came back, sending the failure message after the recovery one, and it counted as queued forever. `listUnsentAlerts` and `countUnsentAlerts` now filter `resolved_at is null`, and migration `0004_claim_alert_send_unresolved.sql` adds the same check to the atomic claim so the list-then-claim race cannot send it either. A new test in test/alerts.test.js proves a resolved-but-unsent alert is never attempted, counted, or claimed. The test fails on the old code. Apply migration 0004 in the Supabase SQL editor; the store-side filter works without it, the claim race needs it.
