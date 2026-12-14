@@ -139,3 +139,49 @@ test("check: unsent alerts retry, and give up after 24 hours", async () => {
   assert.equal(old.send_failed, true);
   assert.equal(old.sent_at, null);
 });
+
+test("check: frequent cron (period <= grace) still goes Down and alerts once", async () => {
+  // */5 with the default 360s grace: measuring grace from the most recent
+  // expected time meant it was always inside grace, so this never alerted.
+  const { store } = await setupJob({
+    schedule: "*/5 * * * *", timezone: "UTC", grace: 360,
+    lastRunAt: "2026-12-14T10:00:00Z",
+  });
+  const sent = [];
+  const send = async (s, alert) => { sent.push(alert); return true; };
+  // First missed 10:05, inside grace until 10:11.
+  const late = await runCheck(store, send, new Date("2026-12-14T10:10:00Z"));
+  assert.equal(late.late, 1);
+  assert.equal(late.down, 0);
+  const down = await runCheck(store, send, new Date("2026-12-14T10:12:00Z"));
+  assert.equal(down.down, 1);
+  assert.equal(store._alerts.length, 1);
+  assert.equal(sent.length, 1);
+  // Long outage: still Down, still one alert.
+  const later = await runCheck(store, send, new Date("2026-12-14T12:00:00Z"));
+  assert.equal(later.down, 1);
+  assert.equal(store._alerts.length, 1);
+  assert.equal(sent.length, 1);
+});
+
+test("check: frequent interval (period <= grace) still goes Down and alerts", async () => {
+  const store = createMemoryStore();
+  const { project } = await seedProjectKey(store);
+  const job = await store.createJob(project.id, {
+    name: "every-minute", schedule_kind: "interval", cron_expr: null,
+    timezone: "UTC", period_seconds: 60, grace_seconds: 120,
+    max_runtime_seconds: 3600,
+  });
+  await store.createRun({
+    project_id: project.id, job_id: job.id, run_uuid: crypto.randomUUID(),
+    started_at: "2026-12-14T10:00:00Z", finished_at: "2026-12-14T10:00:00Z",
+    status: "success", duration_ms: 1000,
+  });
+  const sent = [];
+  const send = async (s, alert) => { sent.push(alert); return true; };
+  // First missed 10:01, grace 120s: Down by 10:04.
+  const down = await runCheck(store, send, new Date("2026-12-14T10:04:00Z"));
+  assert.equal(down.down, 1);
+  assert.equal(store._alerts.length, 1);
+  assert.equal(sent.length, 1);
+});

@@ -47,3 +47,18 @@ test("statusFor: interval job stays Up until the next period is missed", () => {
   // Next expected 11:00, grace 5 min: missed by 11:30.
   assert.equal(statusFor(job, info, new Date("2026-12-13T11:30:00Z")).status, "down");
 });
+
+test("statusFor: frequent cron goes Late then Down, healthy stays Up", () => {
+  const job = { schedule_kind: "cron", cron_expr: "*/5 * * * *", timezone: "UTC", grace_seconds: 360, period_seconds: null };
+  const missed = {
+    lastRun: { started_at: "2026-12-14T10:00:00Z", status: "success" },
+    hasFinishedRun: true, openAlertKind: null, hasRunningRun: false,
+  };
+  assert.equal(statusFor(job, missed, new Date("2026-12-14T10:10:00Z")).status, "late");
+  assert.equal(statusFor(job, missed, new Date("2026-12-14T12:00:00Z")).status, "down");
+  const healthy = {
+    lastRun: { started_at: "2026-12-14T11:55:05Z", status: "success" },
+    hasFinishedRun: true, openAlertKind: null, hasRunningRun: false,
+  };
+  assert.equal(statusFor(job, healthy, new Date("2026-12-14T11:59:00Z")).status, "up");
+});

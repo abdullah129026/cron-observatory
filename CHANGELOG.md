@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 - 2026-12-14
+
+- Fix frequent schedules never alerting when they die: grace was measured from the most recent expected time, which for a job whose period is shorter than its grace (the default for every cron job running every 6 minutes or faster, and for 60s interval jobs) is always inside grace, so a dead job read Late forever, never Down, and never sent a missed alert. Grace now runs from the first expected time no run covered, via one shared `firstUncovered` helper used by both the check tick and the status view, so the dashboard and the alert agree. A long outage still sends exactly one alert, and its expected time is now the first missed run. Three new tests cover frequent cron, frequent interval, and the status view; all fail on the old code.
+
 ## 0.1.6 - 2026-12-13
 
 - Fix healthy scheduled jobs showing Late, then Down, all day: the display status never checked whether the last run covered the most recent expected time, and that expected time is always in the past, so any cron or interval job with an on-time success read Late inside grace and Down after it. `statusFor` now passes the same covered check the alert tick already used (`lastStart >= window.last`) into `deriveStatus`, which returns Up for a covered expected run. Open alerts still win, and a genuinely missed run still goes Late then Down. Three new tests in test/jobview.test.js cover the on-time, missed, and interval cases; the on-time and interval tests fail on the old code.
