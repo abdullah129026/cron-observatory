@@ -141,6 +141,23 @@ test("ingest: late finish after a timeout keeps timed_out and sends nothing", as
   assert.deepEqual(late.resolved, []);
 });
 
+test("ingest: duplicate finish ping leaves a finished run untouched", async () => {
+  const { store, key } = await setup();
+  const u1 = crypto.randomUUID();
+  await startRun(store, key, { job: "backup", run_uuid: u1 }, new Date("2026-11-06T09:00:00Z"));
+  await finishRun(store, key, { run_uuid: u1, ok: false, error: "disk full", log_excerpt: "boom" }, new Date("2026-11-06T09:00:30Z"));
+  // SDK retry of the same finish, then a stray ok:true: first finish wins.
+  const retry = await finishRun(store, key, { run_uuid: u1, ok: false, error: "disk full", log_excerpt: "boom" }, new Date("2026-11-06T09:10:00Z"));
+  const flip = await finishRun(store, key, { run_uuid: u1, ok: true }, new Date("2026-11-06T09:20:00Z"));
+  for (const r of [retry, flip]) {
+    assert.equal(r.run.status, "failed");
+    assert.equal(r.run.finished_at, "2026-11-06T09:00:30.000Z");
+    assert.equal(r.run.duration_ms, 30000);
+    assert.equal(r.run.exit_error, "disk full");
+    assert.equal(r.run.log_excerpt, "boom");
+  }
+});
+
 test("ingest: job_first_green fires once, not again after a later failure", async () => {
   const { store, key } = await setup();
   // Analytics events go to the log drain, so count them on console.log.

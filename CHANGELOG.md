@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 - 2026-12-15
+
+- Fix duplicate finish pings rewriting a finished run: the late-finish branch caught every non-running status, so an SDK finish retry arriving after the first finish landed overwrote `finished_at`, inflated `duration_ms` to the retry time (corrupting the duration stats derived from it), and a stray `ok: true` erased `exit_error` and `log_excerpt` on a failed run while its alert stayed open. Pings are documented as idempotent by `run_uuid`; now only a timed-out run gets the late-finish update, and an already success/failed run returns untouched. One new test covers the retry and the stray ok flip; it fails on the old code.
+
 ## 0.1.7 - 2026-12-14
 
 - Fix frequent schedules never alerting when they die: grace was measured from the most recent expected time, which for a job whose period is shorter than its grace (the default for every cron job running every 6 minutes or faster, and for 60s interval jobs) is always inside grace, so a dead job read Late forever, never Down, and never sent a missed alert. Grace now runs from the first expected time no run covered, via one shared `firstUncovered` helper used by both the check tick and the status view, so the dashboard and the alert agree. A long outage still sends exactly one alert, and its expected time is now the first missed run. Three new tests cover frequent cron, frequent interval, and the status view; all fail on the old code.
