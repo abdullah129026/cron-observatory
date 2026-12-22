@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 - 2026-12-22
+
+- Fix reads silently truncating at the PostgREST 1000-row cap: the check tick listed scheduled jobs, running runs, and open alerts with plain selects, so past 1000 rows jobs were never checked and stuck runs and open alerts vanished from the tick. The same cap truncated the 30-day run window behind the dashboard stats, account exports (runs and alerts were hard-limited to the newest 1000), project job lists, and owner project/key lists, and the live-job count read only the first 1000 projects before counting. Every unbounded read in lib/store.js now pages with range() under a stable order with an id tiebreak; the tick fetches running runs and open alerts whole instead of an .in() list of every job id, and the job count chunks its project ids. Four new cap-enforcing stub tests in test/store.test.js cover the tick, project list, window/export, and owner lists/count; all fail on the old code.
+
 ## 0.1.8 - 2026-12-15
 
 - Fix duplicate finish pings rewriting a finished run: the late-finish branch caught every non-running status, so an SDK finish retry arriving after the first finish landed overwrote `finished_at`, inflated `duration_ms` to the retry time (corrupting the duration stats derived from it), and a stray `ok: true` erased `exit_error` and `log_excerpt` on a failed run while its alert stayed open. Pings are documented as idempotent by `run_uuid`; now only a timed-out run gets the late-finish update, and an already success/failed run returns untouched. One new test covers the retry and the stray ok flip; it fails on the old code.
