@@ -191,3 +191,33 @@ test("rate limit: 60 per minute, then blocked", () => {
   assert.equal(checkRateLimit(hash, 1000).allowed, false);
   assert.equal(checkRateLimit(hash, 61001).allowed, true); // next window
 });
+
+test("ingest: concurrent finish pings, first writer wins, loser is a late finish", async () => {
+  const { store, key } = await setup();
+  const u1 = crypto.randomUUID();
+  await startRun(store, key, { job: "backup", run_uuid: u1 }, new Date("2026-11-06T09:00:00Z"));
+  // Hold both finish writes until both pings have read the run as
+  // running, the interleaving a retry racing the original produces.
+  const orig = store.finishRun.bind(store);
+  let entered = 0;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  store.finishRun = async (...args) => {
+    if (++entered === 2) release();
+    await gate;
+    return orig(...args);
+  };
+  const results = await Promise.all([
+    finishRun(store, key, { run_uuid: u1, ok: true }, new Date("2026-11-06T09:01:00Z")),
+    finishRun(store, key, { run_uuid: u1, ok: false, error: "boom" }, new Date("2026-11-06T09:01:00Z")),
+  ]);
+  const outcomes = results.map((r) => r.outcome);
+  const winner = outcomes.find((o) => o !== "late_finish");
+  assert.equal(outcomes.filter((o) => o === "late_finish").length, 1);
+  assert.ok(winner === "success" || winner === "failed");
+  // Status and side effects agree with the winner: a success leaves
+  // no open failure alert, a failure leaves exactly one.
+  assert.equal(store._runs[0].status, winner);
+  const open = store._alerts.filter((a) => !a.resolved_at);
+  assert.equal(open.length, winner === "failed" ? 1 : 0);
+});

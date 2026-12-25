@@ -185,3 +185,31 @@ test("check: frequent interval (period <= grace) still goes Down and alerts", as
   assert.equal(store._alerts.length, 1);
   assert.equal(sent.length, 1);
 });
+
+test("check: concurrent ticks time a stuck run out once", async () => {
+  const { store, job } = await setupJob({ lastRunAt: null });
+  await store.createRun({
+    project_id: job.project_id, job_id: job.id, run_uuid: crypto.randomUUID(),
+    started_at: "2026-11-06T07:00:00Z", status: "running",
+  });
+  // Both ticks list the run as running before either writes.
+  const orig = store.finishRun.bind(store);
+  let entered = 0;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  store.finishRun = async (...args) => {
+    if (++entered === 2) release();
+    await gate;
+    return orig(...args);
+  };
+  const sent = [];
+  const send = async (s, alert) => { sent.push(alert); return true; };
+  const [a, b] = await Promise.all([
+    runCheck(store, send, new Date("2026-11-06T09:00:00Z")),
+    runCheck(store, send, new Date("2026-11-06T09:00:00Z")),
+  ]);
+  assert.equal(a.timeouts + b.timeouts, 1);
+  assert.equal(store._runs[0].status, "timed_out");
+  assert.equal(store._alerts.length, 1);
+  assert.equal(sent.length, 1);
+});

@@ -62,9 +62,14 @@ export function createMemoryStore() {
     async getRunByUuid(runUuid) {
       return runs.find((r) => r.run_uuid === runUuid) ?? null;
     },
-    async finishRun(id, fields) {
+    async finishRun(id, fields, guard) {
+      // Check-and-assign with no await between, so the guard is
+      // atomic here the way the guarded update is in Postgres.
       const run = byId(runs, id);
-      if (run) Object.assign(run, fields);
+      if (!run) return null;
+      if (guard?.status && run.status !== guard.status) return null;
+      if (guard && "finished_at" in guard && (run.finished_at ?? null) !== guard.finished_at) return null;
+      Object.assign(run, fields);
       return run;
     },
     async listRunsForJob(jobId, limit, offset) {
