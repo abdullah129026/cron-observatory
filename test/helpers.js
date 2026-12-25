@@ -194,7 +194,7 @@ export function createMemoryStore() {
     async updateMetaCheck(now) { meta.last_check_at = now.toISOString(); },
     async getMeta() { return meta; },
     async listJobsForCheck() {
-      return jobs.filter((j) => !j.deleted_at && j.schedule_kind !== "none").map((job) => {
+      return jobs.filter((j) => !j.deleted_at).map((job) => {
         const jobRuns = runs.filter((r) => r.job_id === job.id)
           .sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
         return {

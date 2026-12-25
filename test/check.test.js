@@ -213,3 +213,33 @@ test("check: concurrent ticks time a stuck run out once", async () => {
   assert.equal(store._alerts.length, 1);
   assert.equal(sent.length, 1);
 });
+
+test("check: schedule-less jobs time out stuck runs but never miss", async () => {
+  const { store, project, job } = await setupJob({ lastRunAt: null });
+  // Auto-registered without a schedule (the SDK wrap form): no
+  // missed-run sweep, but max_runtime still applies.
+  await store.updateJob(job.id, { schedule_kind: "none", cron_expr: null });
+  await store.createRun({
+    project_id: project.id, job_id: job.id, run_uuid: crypto.randomUUID(),
+    started_at: "2026-11-06T07:00:00Z", status: "running",
+  });
+  const quiet = await store.createJob(project.id, {
+    name: "manual", schedule_kind: "none", cron_expr: null,
+    timezone: "UTC", period_seconds: null, grace_seconds: 300, max_runtime_seconds: 3600,
+  });
+  await store.createRun({
+    project_id: project.id, job_id: quiet.id, run_uuid: crypto.randomUUID(),
+    started_at: "2026-11-03T07:00:00Z", finished_at: "2026-11-03T07:01:00Z",
+    status: "success", duration_ms: 60000,
+  });
+  const sent = [];
+  const send = async (s, alert) => { sent.push(alert); return true; };
+  const summary = await runCheck(store, send, new Date("2026-11-06T09:00:00Z"));
+  assert.equal(summary.timeouts, 1);
+  assert.equal(summary.down, 0);
+  assert.equal(summary.late, 0);
+  assert.equal(store._runs[0].status, "timed_out");
+  assert.equal(store._alerts.length, 1);
+  assert.equal(store._alerts[0].kind, "timeout");
+  assert.equal(sent.length, 1);
+});
